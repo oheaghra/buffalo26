@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>New Buffalo 312</title>
+  <style>
+    body {
+      font-family: 'Times New Roman', Times, serif;
+      margin: 0; min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background-color: #000; color: #e0e0e0;
+      background-image: url('buffalo2.png');
+      background-size: cover; background-position: center;
+      background-repeat: no-repeat; transition: background-image 0.5s ease;
+    }
+    #bg-dimmer {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%; background: black;
+      opacity: 0; z-index: -1; pointer-events: none;
+    }
+    #top-bar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 50px;
+      background: transparent;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0; z-index: 100; pointer-events: none;
+    }
+    #fullscreen-btn {
+      pointer-events: auto;
+      background: rgba(40,40,40,0.4);
+      color: #ccc;
+      border: none;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 0.95em;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      transition: all 0.2s;
+    }
+    #fullscreen-btn:hover {
+      background: rgba(60,60,60,0.6);
+      color: #eee;
+    }
+    #upload-section {
+      margin-top: 80px; text-align: center;
+      background: rgba(30,30,30,0.85); padding: 25px 35px;
+      border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px); max-width: 500px; min-width: 400px;
+      border: 1px solid #444;
+    }
+    #drop-zone {
+      border: 2px dashed #666; padding: 30px 20px;
+      border-radius: 12px; margin: 15px 0;
+      background: rgba(255,255,255,0.03); cursor: pointer;
+    }
+    #drop-zone.hover { background: rgba(0,105,92,0.25); border-color: #00bfa5; }
+    #paste-input {
+      width: 100%; height: 100px; background: #1a1a1a; color: #eee;
+      border: 1px solid #444; border-radius: 8px; padding: 12px;
+      box-sizing: border-box; font-family: inherit; resize: vertical;
+    }
+    #card-container {
+      width: 80vw; max-width: 1000px; height: 65vh;
+      background: rgba(30,30,30,0.4); border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8); padding: 30px 50px;
+      box-sizing: border-box; border: 1px solid #555;
+      backdrop-filter: blur(6px); display: none; margin-top: 60px;
+      overflow: hidden;
+    }
+    #content {
+      height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      word-wrap: break-word; font-size: 4.4em; line-height: 1.35;
+    }
+    #content.answer-text { color: #81d4fa; }
+    #bottom-bar {
+      position: fixed; bottom: 16px; left: 20px; right: 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 10; pointer-events: none; flex-wrap: wrap; gap: 10px;
+    }
+    #bottom-bar > * { pointer-events: auto; }
+    #progress-container {
+      background: rgba(20,20,20,0.65); color: #aaa; padding: 6px 14px;
+      border-radius: 10px; border: 1px solid rgba(100,100,100,0.3);
+      display: flex; gap: 15px; backdrop-filter: blur(4px);
+    }
+    #current-file-display { color: #888; font-style: italic; border-right: 1px solid #444; padding-right: 15px; }
+    .subdued {
+      font-size: 1.1em; padding: 6px 10px; color: #ddd;
+      border: 1px solid #555; background: rgba(30,30,30,0.7);
+      cursor: pointer; border-radius: 8px; min-width: 36px; text-align: center;
+    }
+    .speed-btn { font-size: 1.3em; padding: 4px 10px; }
+    .nav-side {
+      position: fixed; top: 50%; transform: translateY(-50%);
+      background: rgba(60,60,60,0.25); color: white; border: none;
+      border-radius: 50%; width: 60px; height: 60px; font-size: 2em;
+      cursor: pointer; z-index: 8;
+    }
+    #prev-btn { left: 30px; } #next-btn { right: 30px; }
+    #results-screen {
+      width: 70vw; max-width: 900px; background: rgba(30,30,30,0.95);
+      border-radius: 16px; padding: 40px; border: 1px solid #555;
+      display: none; margin-top: 60px;
+    }
+    #load-button {
+      padding: 14px; background: #00695c; color: white; border: none;
+      border-radius: 8px; width: 100%; margin-top: 15px;
+      cursor: pointer; font-weight: bold;
+    }
+    #bg-preview { width: 60px; height: 35px; background-size: cover; margin: 10px auto; display: none; border: 1px solid #444; }
+    #status { font-size: 0.85em; margin-top: 10px; color: #4db6ac; }
+    label { font-size: 0.8em; color: #999; display: block; margin-top: 10px; margin-bottom: 5px; }
+  </style>
+</head>
+<body id="main-body">
+
+  <div id="bg-dimmer"></div>
+
+  <div id="top-bar">
+    <button id="fullscreen-btn">Fullscreen</button>
+  </div>
+
+  <section id="upload-section">
+    <h2>Load Flashcards</h2>
+    <div id="drop-zone">
+      <p id="drop-text">Drag & Drop .txt files here</p>
+      <input type="file" id="file-input" accept=".txt" multiple style="display: none;">
+      <button type="button" onclick="document.getElementById('file-input').click()" class="subdued" style="font-size: 0.8em;">Browse Files</button>
+    </div>
+    <textarea id="paste-input" placeholder="Or paste Question [Enter] Answer..."></textarea>
+
+    <div style="margin-top:15px; border-top: 1px solid #444; padding-top:10px; text-align: left;">
+      <label>Custom Background</label>
+      <input type="file" id="bg-input" accept="image/*" style="font-size:0.75em; color: #aaa;">
+      <button id="clear-bg-btn" style="display:none; font-size: 0.7em; margin-left: 10px;">Reset</button>
+      <div id="bg-preview"></div>
+
+      <label>Card Container Opacity</label>
+      <input type="range" id="opacity-slider" min="0" max="1" step="0.05" value="0.4" style="width:100%;">
+
+      <label>Background Dimmer (Darkness)</label>
+      <input type="range" id="dimmer-slider" min="0" max="1" step="0.05" value="0" style="width:100%;">
+    </div>
+
+    <button id="load-button">Start Quiz</button>
+    <div id="status"></div>
+  </section>
+
+  <section id="card-container">
+    <div id="content"></div>
+  </section>
+
+  <button class="nav-side" id="prev-btn">Prev</button>
+  <button class="nav-side" id="next-btn">Next</button>
+
+  <div id="bottom-bar">
+    <div id="instructions">
+      <b>0</b> Mark | <b>Space</b> Auto <span id="auto-status" style="color:#4db6ac;font-weight:bold;">OFF</span>
+    </div>
+    <div id="progress-container">
+      <span id="current-file-display"></span>
+      <span id="progress-text">Ready</span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="subdued speed-btn" id="speed-down">-</button>
+      <span id="speed-display" style="color:#aaa; min-width:50px; text-align:center;">2.0s</span>
+      <button class="subdued speed-btn" id="speed-up">+</button>
+      <button class="subdued" id="quit-btn" style="display:none;">Quit</button>
+      <button class="subdued" id="resume-btn" style="display:none;">Resume</button>
+      <button class="subdued" id="review-btn" style="display:none;">Review Marked</button>
+      <button class="subdued" id="new-quiz-btn" style="display:none;">New Quiz</button>
+    </div>
+  </div>
+
+  <div id="results-screen">
+    <h2>Quiz Results</h2>
+    <div id="summary"></div>
+    <div id="wrong-list"></div>
+  </div>
+
+  <script>
+    let cards = [];
+    let stepIndex = 0;
+    let totalSteps = 0;
+    let wrongCards = [];
+    let isQuizActive = false;
+    let activeFileName = "";
+    let droppedFiles = null;
+    let reviewMode = false;
+    let reviewCards = [];
+
+    // Auto-advance
+    let autoAdvance = false;
+    let autoTimer = null;
+    let currentSpeed = 2.0;
+    const MIN_SPEED = 0.5;
+    const MAX_SPEED = 10.0;
+    const SPEED_STEP = 0.1;
+
+    let keysPressed = {};
+
+    function toggleFS() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    document.getElementById('fullscreen-btn').onclick = toggleFS;
+
+    // Background & Dimmer
+    const mainBody = document.getElementById('main-body');
+    const dimmer = document.getElementById('bg-dimmer');
+
+    document.getElementById('bg-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const url = ev.target.result;
+        mainBody.style.backgroundImage = `url('${url}')`;
+        document.getElementById('bg-preview').style.backgroundImage = `url('${url}')`;
+        document.getElementById('bg-preview').style.display = 'block';
+        document.getElementById('clear-bg-btn').style.display = 'inline-block';
+        localStorage.setItem('buffaloBg', url);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('clear-bg-btn').onclick = () => {
+      mainBody.style.backgroundImage = "url('buffalo2.png')";
+      document.getElementById('bg-preview').style.display = 'none';
+      document.getElementById('clear-bg-btn').style.display = 'none';
+      localStorage.removeItem('buffaloBg');
+    };
+
+    const savedBg = localStorage.getItem('buffaloBg');
+    if (savedBg) {
+      mainBody.style.backgroundImage = `url('${savedBg}')`;
+      document.getElementById('bg-preview').style.backgroundImage = `url('${savedBg}')`;
+      document.getElementById('bg-preview').style.display = 'block';
+      document.getElementById('clear-bg-btn').style.display = 'inline-block';
+    }
+
+    document.getElementById('opacity-slider').oninput = (e) => {
+      document.getElementById('card-container').style.background = `rgba(30,30,30,${e.target.value})`;
+    };
+
+    document.getElementById('dimmer-slider').oninput = (e) => {
+      dimmer.style.opacity = e.target.value;
+    };
+
+    // Auto-advance control
+    function startAutoAdvance() {
+      autoAdvance = true;
+      document.getElementById('auto-status').textContent = 'ON';
+      document.getElementById('auto-status').style.color = '#ffeb3b';
+      scheduleNextAdvance();
+    }
+
+    function stopAutoAdvance() {
+      autoAdvance = false;
+      if (autoTimer) {
+        clearTimeout(autoTimer);
+        autoTimer = null;
+      }
+      document.getElementById('auto-status').textContent = 'OFF';
+      document.getElementById('auto-status').style.color = '#4db6ac';
+    }
+
+    function scheduleNextAdvance() {
+      if (!autoAdvance || !isQuizActive) return;
+      if (autoTimer) clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => {
+        next();
+        scheduleNextAdvance();
+      }, currentSpeed * 1000);
+    }
+
+    function updateSpeedDisplay() {
+      currentSpeed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, currentSpeed));
+      document.getElementById('speed-display').textContent = currentSpeed.toFixed(1) + 's';
+      if (autoAdvance) {
+        scheduleNextAdvance();
+      }
+    }
+
+    document.getElementById('speed-up').onclick = () => {
+      currentSpeed += SPEED_STEP;
+      updateSpeedDisplay();
+    };
+
+    document.getElementById('speed-down').onclick = () => {
+      currentSpeed -= SPEED_STEP;
+      updateSpeedDisplay();
+    };
+
+    // Drag & Drop
+    const dropZone = document.getElementById('drop-zone');
+    const status = document.getElementById('status');
+
+    ['dragenter', 'dragover'].forEach(n => dropZone.addEventListener(n, (e) => {
+      e.preventDefault(); dropZone.classList.add('hover');
+    }));
+    ['dragleave', 'drop'].forEach(n => dropZone.addEventListener(n, (e) => {
+      e.preventDefault(); dropZone.classList.remove('hover');
+    }));
+
+    dropZone.addEventListener('drop', (e) => {
+      droppedFiles = e.dataTransfer.files;
+      status.textContent = `✓ ${droppedFiles.length} file(s) ready.`;
+    });
+
+    document.getElementById('load-button').addEventListener('click', async () => {
+      const files = droppedFiles || document.getElementById('file-input').files;
+      const pasted = document.getElementById('paste-input').value.trim();
+      let lines = [];
+
+      if (files && files.length > 0) {
+        activeFileName = files.length === 1 ? files[0].name.replace('.txt','') : "Multiple Files";
+        for (let f of files) lines = lines.concat((await f.text()).split('\n'));
+      } else if (pasted) activeFileName = "Pasted Content";
+
+      if (pasted) lines = lines.concat(pasted.split('\n'));
+
+      lines = lines.map(l => l.trim()).filter(l => l !== "");
+
+      if (lines.length % 2 !== 0 || lines.length === 0) {
+        alert("Q&A pairs must be even number of non-empty lines.");
+        return;
+      }
+
+      cards = [];
+      for (let i = 0; i < lines.length; i += 2) {
+        cards.push({ q: lines[i], a: lines[i+1] });
+      }
+
+      shuffle(cards);
+      stepIndex = 0;
+      totalSteps = cards.length * 2;
+      wrongCards = [];
+      reviewMode = false;
+      stopAutoAdvance();
+      startQuiz();
+    });
+
+    function startQuiz() {
+      isQuizActive = true;
+      document.getElementById('upload-section').style.display = 'none';
+      document.getElementById('results-screen').style.display = 'none';
+      document.getElementById('card-container').style.display = 'block';
+
+      document.getElementById('quit-btn').style.display = 'inline-block';
+      document.getElementById('resume-btn').style.display = 'none';
+      document.getElementById('review-btn').style.display = 'none';
+      document.getElementById('new-quiz-btn').style.display = 'none';
+
+      document.getElementById('current-file-display').textContent = activeFileName + (reviewMode ? " (Review)" : "");
+      showStep();
+    }
+
+    function showStep() {
+      const idx = Math.floor(stepIndex / 2);
+      const isAns = (stepIndex % 2 === 1);
+      const content = document.getElementById('content');
+      content.textContent = isAns ? cards[idx].a : cards[idx].q;
+      isAns ? content.classList.add('answer-text') : content.classList.remove('answer-text');
+
+      document.getElementById('progress-text').textContent = reviewMode 
+        ? `Review: Card ${idx + 1} of ${cards.length}` 
+        : `Card ${idx + 1} of ${cards.length}`;
+
+      fitText();
+
+      if (autoAdvance) {
+        scheduleNextAdvance();
+      }
+    }
+
+    function fitText() {
+      const content = document.getElementById('content');
+      let size = 4.4;
+      content.style.fontSize = size + 'em';
+      while (content.scrollHeight > content.clientHeight && size > 1) {
+        size -= 0.1;
+        content.style.fontSize = size + 'em';
+      }
+    }
+
+    function next() {
+      stepIndex += 1;
+      if (stepIndex >= totalSteps) {
+        shuffle(cards);
+        stepIndex = 0;
+        document.getElementById('progress-text').textContent += " (reshuffled)";
+        setTimeout(() => {
+          document.getElementById('progress-text').textContent = reviewMode 
+            ? `Review: Card 1 of ${cards.length}` 
+            : `Card 1 of ${cards.length}`;
+        }, 1400);
+      }
+      showStep();
+    }
+
+    function prev() {
+      stepIndex = (stepIndex - 1 + totalSteps) % totalSteps;
+      showStep();
+    }
+
+    document.getElementById('next-btn').onclick = next;
+    document.getElementById('prev-btn').onclick = prev;
+
+    document.getElementById('quit-btn').onclick = () => {
+      stopAutoAdvance();
+      isQuizActive = false;
+      reviewMode = false;
+      document.getElementById('card-container').style.display = 'none';
+      document.getElementById('results-screen').style.display = 'block';
+
+      document.getElementById('quit-btn').style.display = 'none';
+      document.getElementById('resume-btn').style.display = cards.length > 0 ? 'inline-block' : 'none';
+      document.getElementById('review-btn').style.display = wrongCards.length > 0 ? 'inline-block' : 'none';
+      document.getElementById('new-quiz-btn').style.display = 'inline-block';
+
+      document.getElementById('summary').innerHTML = `
+        <p>File: ${activeFileName}</p>
+        <p>Total cards: ${cards.length}</p>
+        <p>Marked wrong: ${wrongCards.length}</p>
+      `;
+
+      document.getElementById('wrong-list').innerHTML = wrongCards.length > 0 
+        ? '<h3>Marked Cards:</h3><ul>' + wrongCards.map(c => `<li>Q: ${c.q}</li>`).join('') + '</ul>'
+        : '<p>No cards marked wrong yet.</p>';
+    };
+
+    document.getElementById('resume-btn').onclick = startQuiz;
+
+    document.getElementById('review-btn').onclick = () => {
+      if (wrongCards.length === 0) return alert("No marked cards to review!");
+      reviewMode = true;
+      reviewCards = [...wrongCards];
+      shuffle(reviewCards);
+      cards = reviewCards;
+      stepIndex = 0;
+      totalSteps = reviewCards.length * 2;
+      wrongCards = [];
+      stopAutoAdvance();
+      document.getElementById('results-screen').style.display = 'none';
+      document.getElementById('card-container').style.display = 'block';
+
+      document.getElementById('quit-btn').style.display = 'inline-block';
+      document.getElementById('resume-btn').style.display = 'none';
+      document.getElementById('review-btn').style.display = 'none';
+      document.getElementById('new-quiz-btn').style.display = 'none';
+
+      document.getElementById('current-file-display').textContent = activeFileName + " (Review)";
+      isQuizActive = true;
+      showStep();
+    };
+
+    document.getElementById('new-quiz-btn').onclick = () => location.reload();
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+
+    // Keyboard
+    document.addEventListener('keydown', (e) => {
+      keysPressed[e.key] = true;
+
+      if (keysPressed['ArrowLeft'] && keysPressed['ArrowRight']) {
+        toggleFS(); return;
+      }
+
+      if (!isQuizActive) return;
+
+      if (e.key === 'ArrowRight') next();
+      if (e.key === 'ArrowLeft') prev();
+
+      if (e.key === 'ArrowUp') {
+        currentSpeed += SPEED_STEP;
+        updateSpeedDisplay();
+      }
+      if (e.key === 'ArrowDown') {
+        currentSpeed -= SPEED_STEP;
+        updateSpeedDisplay();
+      }
+
+      if (e.key === ' ' || e.key === 'Space') {
+        e.preventDefault();
+        if (autoAdvance) {
+          stopAutoAdvance();
+        } else {
+          startAutoAdvance();
+        }
+      }
+
+      if (e.key === '0') {
+        const card = cards[Math.floor(stepIndex / 2)];
+        if (!wrongCards.includes(card)) {
+          wrongCards.push(card);
+          document.getElementById('content').style.color = '#ff6b6b';
+          setTimeout(() => document.getElementById('content').style.color = '', 400);
+        }
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      delete keysPressed[e.key];
+    });
+
+    // Init
+    updateSpeedDisplay();
+  </script>
+</body>
+</html>
